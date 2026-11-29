@@ -180,6 +180,18 @@ fn http_error(status: reqwest::StatusCode, what: &str) -> String {
     }
 }
 
+/// يعرض سلسلة الأسباب كاملة (reqwest يخفي السبب الفعلي في Display الافتراضي).
+fn err_chain(e: &dyn std::error::Error) -> String {
+    let mut out = e.to_string();
+    let mut cur = e.source();
+    while let Some(c) = cur {
+        out.push_str(" ← ");
+        out.push_str(&c.to_string());
+        cur = c.source();
+    }
+    out
+}
+
 fn safe_file_part(s: &str) -> String {
     s.chars()
         .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '.' { c } else { '_' })
@@ -222,13 +234,13 @@ async fn get_json<T: serde::de::DeserializeOwned>(
         .get(url)
         .send()
         .await
-        .map_err(|e| format!("تعذّر الاتصال بـ GitHub: {e}"))?;
+        .map_err(|e| format!("تعذّر الاتصال بـ GitHub: {}", err_chain(&e)))?;
     if !resp.status().is_success() {
         return Err(http_error(resp.status(), what));
     }
     resp.json::<T>()
         .await
-        .map_err(|e| format!("استجابة غير متوقعة من GitHub: {e}"))
+        .map_err(|e| format!("استجابة غير متوقعة من GitHub: {}", err_chain(&e)))
 }
 
 /// ينزّل بايتات من رابط يتطلب توثيقاً ثم يعيد التوجيه لتخزين خارجي.
@@ -242,7 +254,7 @@ async fn fetch_bytes(token: &str, url: &str, octet_stream: bool) -> Result<Vec<u
     let resp = req
         .send()
         .await
-        .map_err(|e| format!("تعذّر الاتصال بـ GitHub: {e}"))?;
+        .map_err(|e| format!("تعذّر الاتصال بـ GitHub: {}", err_chain(&e)))?;
     let status = resp.status();
     if status.is_redirection() {
         let loc = resp
@@ -260,7 +272,7 @@ async fn fetch_bytes(token: &str, url: &str, octet_stream: bool) -> Result<Vec<u
             .get(&loc)
             .send()
             .await
-            .map_err(|e| format!("تعذّر التنزيل: {e}"))?;
+            .map_err(|e| format!("تعذّر التنزيل: {}", err_chain(&e)))?;
         if !r2.status().is_success() {
             return Err(http_error(r2.status(), "التنزيل"));
         }
@@ -268,7 +280,7 @@ async fn fetch_bytes(token: &str, url: &str, octet_stream: bool) -> Result<Vec<u
             .bytes()
             .await
             .map(|b| b.to_vec())
-            .map_err(|e| format!("انقطع التنزيل: {e}"));
+            .map_err(|e| format!("انقطع التنزيل: {}", err_chain(&e)));
     }
     if !status.is_success() {
         return Err(http_error(status, "التنزيل"));
@@ -276,7 +288,7 @@ async fn fetch_bytes(token: &str, url: &str, octet_stream: bool) -> Result<Vec<u
     resp.bytes()
         .await
         .map(|b| b.to_vec())
-        .map_err(|e| format!("انقطع التنزيل: {e}"))
+        .map_err(|e| format!("انقطع التنزيل: {}", err_chain(&e)))
 }
 
 async fn latest_runs(
@@ -472,6 +484,25 @@ mod tests {
     fn extract_apk_none_and_invalid() {
         assert!(extract_apk(&make_zip(&[("a.txt", b"x")])).unwrap().is_none());
         assert!(extract_apk(b"not a zip").is_err());
+    }
+
+    #[test]
+    fn err_chain_includes_sources() {
+        #[derive(Debug)]
+        struct Inner;
+        impl std::fmt::Display for Inner {
+            fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { write!(f, "inner cause") }
+        }
+        impl std::error::Error for Inner {}
+        #[derive(Debug)]
+        struct Outer(Inner);
+        impl std::fmt::Display for Outer {
+            fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { write!(f, "outer") }
+        }
+        impl std::error::Error for Outer {
+            fn source(&self) -> Option<&(dyn std::error::Error + 'static)> { Some(&self.0) }
+        }
+        assert_eq!(err_chain(&Outer(Inner)), "outer ← inner cause");
     }
 
     #[test]
