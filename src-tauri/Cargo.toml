@@ -24,3 +24,9 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# بناء debug بلا رموز تنقيح: الـ APK يكون أصغر بكثير (يُنزَّل في كل تحديث)
+[profile.dev]
+opt-level = 1
+debug = false
+strip = "symbols"
