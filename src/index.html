@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <title>مراقب البناء</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>مراقب البناء</h1>
+    <button id="refresh" class="ghost" type="button">تحديث الآن</button>
+  </header>
+
+  <main>
+    <details id="settings" class="card">
+      <summary>الإعدادات (رمز GitHub والإشعارات)</summary>
+      <label for="token">رمز GitHub (قراءة فقط)</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false"
+             placeholder="github_pat_..." />
+      <p class="hint">
+        أنشئ Fine-grained token بصلاحية قراءة فقط: Actions وContents وMetadata
+        للمستودعات المطلوبة. يُحفظ الرمز على هذا الهاتف فقط.
+      </p>
+      <div class="row">
+        <button id="save-token" type="button">حفظ الرمز</button>
+        <button id="enable-notif" class="ghost" type="button">تفعيل الإشعارات</button>
+      </div>
+    </details>
+
+    <form id="add-form" class="card">
+      <label for="repo-input">إضافة مستودع</label>
+      <div class="row">
+        <input id="repo-input" inputmode="url" autocomplete="off" spellcheck="false"
+               dir="ltr" placeholder="owner/repo أو رابط GitHub" />
+        <button type="submit">إضافة</button>
+      </div>
+      <p id="form-msg" class="hint" role="status"></p>
+    </form>
+
+    <section id="list" aria-live="polite"></section>
+    <p id="empty" class="hint center" hidden>لم تضف أي مستودع بعد.</p>
+    <p id="last-check" class="hint center"></p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
